@@ -375,6 +375,7 @@ ul .active{
     font-size: 1.6rem;
     transition: color 0.5s ease;
     cursor: pointer;
+    display: none;
 }
 .text{
     position: relative;
@@ -1260,13 +1261,47 @@ footer{
     .ticker-container{ padding: 12px 0; margin: 30px 0; }
     .ticker-track{ gap: 12px; animation: scroll 30s linear infinite; }
     .coin-item{ padding: 10px 14px; margin-right: 20px; border-radius: 10px; flex-shrink: 0; }
-    .coin-icon{ width: 32px; height: 32px; font-size: 0.9rem; }
-    .coin-info{ gap: 10px; align-items: center; }
-    .coin-sym{ font-size: 0.8rem; }
-    .coin-price{ font-size: 0.85rem; }
-    .coin-change{ font-size: 0.75rem; }
-    .separator{ margin-right: 20px; font-size: 1rem; }
-    .theme-toggle { top: 16px; right: 16px; }
+    .coin-icon{ 
+        width: 32px; 
+        height: 32px; 
+        font-size: 0.9rem; }
+    .coin-info{ 
+        gap: 10px; 
+        align-items: center; 
+    }
+    .coin-sym{ 
+        font-size: 0.8rem; 
+    }
+    .coin-price{ 
+        font-size: 0.85rem; 
+    }
+    .coin-change{ 
+        font-size: 0.75rem; 
+    }
+    .separator{
+         margin-right: 20px; 
+         font-size: 1rem; 
+        }
+    .theme-toggle { 
+        top: 16px;
+         right: 16px; 
+    }
+
+    .logo{
+    display: flex;
+    flex-direction: column;
+    align-items: center;;
+    animation: fadeInDown 0.8s ease-out;
+}
+
+.logo-icon {
+     width: 50px;
+    height: 50px;
+    border-radius: 20px;
+}
+.brand-name{
+    display: none;
+}
   }
 
 @media (max-width: 870px) {
@@ -1298,6 +1333,9 @@ footer{
         cursor: pointer; 
         z-index: 1001; 
         transition: color 0.5s ease; 
+    }
+    .lin span{
+        display: block;
     }
     #menuId{ 
         position: fixed; 
