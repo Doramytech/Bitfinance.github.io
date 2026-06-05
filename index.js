@@ -1,4 +1,14 @@
+const getStartedBtn = document.getElementById("getStartedBtn");
+const loadingScreen = document.getElementById("loadingScreen");
 
+getStartedBtn.addEventListener("click", (e)=>{
+    e.preventDefault();
+    loadingScreen.classList.add("show")
+
+    setTimeout(()=>{
+        window.location.href = "bitlogin.html"
+    }, 3000)
+})
 const thickerText = document.getElementById("thicker");
 
 const COINS = {
@@ -241,7 +251,7 @@ function updateToggleUI(theme) {
     }
 }
 
-// Listen for system theme changes
+
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
     if (!localStorage.getItem('bitfinance-theme')) {
         const theme = e.matches ? 'dark' : 'light';
