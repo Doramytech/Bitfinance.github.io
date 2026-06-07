@@ -403,6 +403,9 @@
             .container-right {
                 padding: 2rem;
             }
+            #signup-section h1{
+                text-align: center;
+            }
         }
 
         @media (max-width: 480px) {

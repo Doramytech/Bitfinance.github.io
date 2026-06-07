@@ -7,31 +7,103 @@ import {
     signInWithPopup,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
-    onAuthStateChanged
+    onAuthStateChanged,
+    sendSignInLinkToEmail,
+     isSignInWithEmailLink, 
+     signInWithEmailLink
 } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBPhgIvuNjEe0MWTQZlfWAX0ymZAheNgds",
-  authDomain: "bitfinancexchange.firebaseapp.com",
-  databaseURL: "https://bitfinancexchange-default-rtdb.firebaseio.com",
-  projectId: "bitfinancexchange",
-  storageBucket: "bitfinancexchange.firebasestorage.app",
-  messagingSenderId: "947472561480",
-  appId: "1:947472561480:web:7d65c9bb88d893a0b02f7d"
-};
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+import{getFirestore, setDoc, doc} from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js"
 
-auth.languageCode = "en";
+const API_BASE_URL = "http://localhost:5500";
+let app, auth, db
+
+async function initFirebase() {
+  try{
+    const response = await fetch(`${API_BASE_URL}/api/firebase-config`);
+     if (!response.ok) {
+            throw new Error(`Server returned ${response.status}. Is the backend running on ${API_BASE_URL}?`);
+        }
+    const firebaseConfig = await response.json();
+
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    auth.language = "en";
+    db = getFirestore(app);
+
+// initAuthFeatures();
+  }catch (error){
+    console.error("failed to initialize firebase:", error)
+  }
+}
+
+initFirebase();
+
+// The URL to redirect back to after the user clicks the email link
+const actionCodeSetting = {
+  url:window.location.origin + '/bitlogin.html',
+  handleCodeInApp: true
+}
+
+// send sign-in link to email
+async function sendLoginLink(email) {
+  if(!auth){
+    alert("Authentication service is initializing. Please wait...");
+    return;
+  }
+
+  try{
+    window.localStorage.setItem('emailForSign', email);
+
+    await sendSignInLinkToEmail(auth, email, actionCodeSetting)
+
+    // Show success message
+
+    showMessage('sucess', `Login link sent! check your inbox (and spam folder) for ${email}.`)
+    const emailInput = document.getElementById('magic-email');
+    if(emailInput) emailInput.value = '';
+  }catch (error){
+    console.error("Error sending login link:", error)
+    showMessage('error', getErrorMessage(error))
+  }
+}
+
+sendLoginLink()
+// Firebase Error Messages
+
+function getErrorMessage(error){
+  const errorMessage = {
+    'auth/invalid-email': 'Invalid email address. Please check and try again.',
+    'auth/user-disabled': 'This account has been disabled. Contact support.',
+        'auth/invalid-action-code': 'This login link has expired or is invalid. Please request a new one.',
+        'auth/invalid-credential': 'Invalid credentials. Please try again.',
+        'auth/too-many-requests': 'Too many attempts. Please wait a few minutes and try again.',
+        'auth/network-request-failed': 'Network error. Check your internet connection.',
+        'auth/popup-closed-by-user': 'Sign-in popup was closed before completing.',
+        'auth/email-already-in-use': 'This email is already registered. Try signing in instead.',
+        'auth/weak-password': 'Password is too weak. Use at least 6 characters.',
+        'auth/invalid-password': 'Incorrect password. Please try again.',
+        'auth/user-not-found': 'No account found with this email. Please sign up first.'
+  }
+   return errorMessage[error.code] ||
+       error.message ||
+       "An unexpected error occurred.";
+}
 
 /* ==========================
    GOOGLE LOGIN
 ========================== */
 
-const googleBtn = document.getElementById("google");
 
-if (googleBtn) {
+
+function initGoogleLogin(){
+  const googleBtn = document.getElementById("google");
+  if (!googleBtn)  return;
     googleBtn.addEventListener("click", async () => {
+      if(!auth){
+        alert("authentication services is initializing. Please");
+        return;
+      }
         try {
             const provider = new GoogleAuthProvider();
 
@@ -39,49 +111,50 @@ if (googleBtn) {
 
             const user = result.user;
 
+            const userData = {
+                fullName: user.displayName || '',
+                email: user.email,
+                photoURL: user.photoURL || '',
+                createdAt: new Date().toISOString(),
+                provider: 'google'
+            };
+            await setDoc(doc(db, "users", user.uid), userData, { merge: true });
+
             saveUser(user);
 
             window.location.href = "../dashboard.html";
 
         } catch (error) {
             console.error(error);
-            alert(error.message);
+            console.log("User closed the popup.");
         }
     });
 }
+
 
 /* ==========================
    TWITTER LOGIN
 ========================== */
 
-const twitterBtn = document.getElementById("twitter");
+function initTwitterLogin() {
+    const twitterBtn = document.getElementById("twitter");
+    if (!twitterBtn) return;
 
-if (twitterBtn) {
     twitterBtn.addEventListener("click", async () => {
+        if (!auth) {
+            alert("Authentication service is initializing. Please wait...");
+            return;
+        }
+
         try {
-
             const provider = new TwitterAuthProvider();
-
             const result = await signInWithPopup(auth, provider);
-
             const user = result.user;
-
             saveUser(user);
-
             window.location.href = "../dashboard.html";
-
         } catch (error) {
-
             console.error(error);
-
-            if (
-                error.code === "auth/popup-closed-by-user" ||
-                error.code === "auth/invalid-credential"
-            ) {
-                alert("Twitter login failed.");
-            } else {
-                alert(error.message);
-            }
+            alert(getErrorMessage(error));
         }
     });
 }
@@ -89,8 +162,8 @@ if (twitterBtn) {
 /* ==========================
    SIGN UP
 ========================== */
-
-const signupForm = document.getElementById("signup-form");
+function initSignup(){
+  const signupForm = document.getElementById("signup-form");
 const checkbox = document.getElementById("check");
 const checkboxError = document.getElementById("checkbox-error");
 
@@ -104,10 +177,16 @@ if (checkbox && checkboxError) {
     });
 }
 
-if (signupForm) {
+if (!signupForm) return; 
        signupForm.addEventListener("submit", async (e) => {
     e.preventDefault();
 
+       if (!auth) {
+            alert("Authentication service is initializing. Please wait...");
+            return;
+        }
+
+        // Clear previous errors
     signupForm.querySelectorAll(".error").forEach(err => err.textContent = "");
     signupForm.querySelectorAll("input").forEach(input => {
         input.classList.remove("input-error");
@@ -115,6 +194,7 @@ if (signupForm) {
 
     let isValid = true;
 
+    const fullName = document.getElementById("fullName").value.trim();
     const email = document.getElementById("email").value.trim();
     const password = document.getElementById("password").value.trim();
 
@@ -136,11 +216,10 @@ if (signupForm) {
         }
     });
 
-    if (!checkbox.checked) {
-        checkboxError.textContent =
-            "Please agree to the terms and conditions";
-        isValid = false;
-    }
+         if (checkbox && !checkbox.checked) {
+            if (checkboxError) checkboxError.textContent = "Please agree to the terms and conditions";
+            isValid = false;
+        }
 
     if (!isValid) return;
 
@@ -156,30 +235,60 @@ console.log(typeof password, password);
             );
 
         const user = userCredential.user;
+       const userData = {
+                fullName: fullName,
+                email: email,
+                createdAt: new Date().toISOString(),
+                uid: user.uid
+            };
+            
+            console.log("Attempting to save to Firestore:", userData);
+            
+            const docRef = doc(db, "users", user.uid);
+            await setDoc(docRef, userData);
+            console.log("User saved to Firestore successfully");
 
         saveUser(user);
 
         window.location.href = "../dashboard.html";
 
+
+
+
     } catch (error) {
-        console.error(error);
-        alert(error.message);
+        const errorCode = error.code;
+        if(errorCode == 'auth/email-already-in-use'){
+            showMessage('Email Address Already Exists', 'signUpMessage');
+        }
+        else if (error.code === 'permission-denied') {
+                showMessage('error', 'Database permission denied. Check Firestore rules.', 'signUpMessage');
+            } else {
+                showMessage('error', getErrorMessage(error), 'signUpMessage');
+            }
+        alert(getErrorMessage(error));
     }
 });
 }
 
+
+
 /* ==========================
-   SIGN IN
+   SIGN IN (email + password)
 ========================== */
 
-const signinForm = document.getElementById("signin-form");
+function initSignin(){
+  const signinForm = document.getElementById("signin-form");
 
-if (signinForm) {
+if (!signinForm) return; 
 
     signinForm.addEventListener("submit", async (e) => {
 
         e.preventDefault();
 
+        if (!auth) {
+            alert("Authentication service is initializing. Please wait...");
+            return;
+        }
         const email =
             document.getElementById("signin-email").value.trim();
 
@@ -210,10 +319,11 @@ if (signinForm) {
 
             console.error(error);
 
-            alert(error.message);
+            alert(getErrorMessage(error));
         }
     });
 }
+
 
 /* ==========================
    SAVE USER
@@ -277,19 +387,18 @@ updateUserProfile();
    AUTH STATE
 ========================== */
 
-onAuthStateChanged(auth, (user) => {
+function initAuthState() {
+    if (!auth) return;
 
-    if (user) {
-
-        saveUser(user);
-
-        console.log("Logged in:", user.email);
-
-    } else {
-
-        console.log("No user signed in");
-    }
-});
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            saveUser(user);
+            console.log("Logged in:", user.email);
+        } else {
+            console.log("No user signed in");
+        }
+    });
+}
 
 /* ==========================
    TOGGLE LOGIN / SIGNUP
@@ -339,3 +448,9 @@ if (
         }
     });
 }
+
+initGoogleLogin();
+initTwitterLogin();
+initAuthState();
+initSignup();
+initSignin();
